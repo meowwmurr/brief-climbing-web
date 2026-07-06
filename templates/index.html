@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Скалодром «Вертикаль» — Запись на тренировки</title>
+    <!-- Tailwind CSS CDN для стилизации мобильного интерфейса -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome для иконок -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f3f4f6;
+        }
+        .app-container {
+            max-width: 480px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-color: #ffffff;
+            box-shadow: 0 0 15px rgba(0,0,0,0.05);
+        }
+    </style>
+</head>
+<body class="flex justify-center">
+
+    <div class="app-container w-full relative pb-16">
+        <!-- Шапка -->
+        <header class="bg-indigo-600 text-white px-4 py-3 flex justify-between items-center sticky top-0 z-50">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-mountain text-2xl text-amber-400"></i>
+                <span class="font-bold text-lg tracking-wide">ВЕРТИКАЛЬ</span>
+            </div>
+            <div id="user-badge" onclick="switchTab('profile')" class="cursor-pointer bg-indigo-700 text-xs px-2.5 py-1 rounded-full flex items-center space-x-1">
+                <i class="fa-solid fa-circle-user"></i>
+                <span id="header-user-name">Гость</span>
+            </div>
+        </header>
+
+        <!-- Контент -->
+        <main class="flex-grow p-4">
+            
+            <!-- Секция 1: Авторизация (если нет пользователя в localStorage) -->
+            <section id="auth-section" class="hidden">
+                <div class="bg-white border rounded-xl p-5 shadow-sm mt-10">
+                    <h2 class="text-xl font-bold text-gray-800 mb-2">Привет! 👋</h2>
+                    <p class="text-sm text-gray-500 mb-4">Зарегистрируйтесь, чтобы записываться на тренировки и отслеживать свои визиты.</p>
+                    
+                    <form id="register-form" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Имя</label>
+                            <input id="auth-name" type="text" required class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Александр">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Телефон</label>
+                            <input id="auth-phone" type="tel" required class="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="+7 (999) 123-45-67">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <input id="auth-exp" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500">
+                            <label for="auth-exp" class="text-xs text-gray-600">Я умею страховать (опытный скалолаз)</label>
+                        </div>
+                        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 rounded-lg text-sm transition shadow-md">
+                            Продолжить
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Секция 2: Расписание (Основной экран) -->
+            <section id="schedule-section" class="space-y-4">
+                <!-- Календарная сетка на 7 дней -->
+                <div class="flex space-x-2 overflow-x-auto py-2 no-scrollbar">
+                    <!-- Заполняется JS -->
+                </div>
+
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="font-bold text-gray-800 text-base">Доступные слоты</h3>
+                    <select id="zone-filter" class="text-xs bg-gray-100 border rounded px-2 py-1 text-gray-600 focus:outline-none">
+                        <option value="">Все зоны</option>
+                        <option value="bouldering">Болдеринг</option>
+                        <option value="rope">Трасса с веревкой</option>
+                    </select>
+                </div>
+
+                <div id="slots-list" class="space-y-3">
+                    <!-- Загружается из API -->
+                    <div class="text-center py-10 text-gray-400">
+                        <i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i>
+                        <p class="text-sm">Загрузка расписания...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Секция 3: Мои Бронирования -->
+            <section id="my-bookings-section" class="hidden space-y-4">
+                <h3 class="font-bold text-gray-800 text-lg mb-2">Мои записи на тренировки</h3>
+                <div id="bookings-list" class="space-y-3">
+                    <!-- Загружается из API -->
+                </div>
+            </section>
+
+            <!-- Секция 4: Профиль / О нас -->
+            <section id="profile-section" class="hidden space-y-4">
+                <div class="bg-gray-50 border rounded-xl p-4 flex items-center space-x-3">
+                    <div class="bg-indigo-100 text-indigo-600 p-3 rounded-full">
+                        <i class="fa-solid fa-user-astronaut text-xl"></i>
+                    </div>
+                    <div>
+                        <h4 id="profile-user-name" class="font-bold text-gray-800">-</h4>
+                        <p id="profile-user-phone" class="text-xs text-gray-500">-</p>
+                        <span id="profile-user-exp" class="inline-block mt-1 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-gray-200 text-gray-700">Новичок</span>
+                    </div>
+                </div>
+                <button id="logout-btn" class="w-full text-center text-sm font-semibold text-red-500 hover:text-red-600 border border-red-200 hover:bg-red-50 py-2 rounded-lg transition">
+                    <i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Выйти из аккаунта
+                </button>
+
+                <hr class="my-4">
+
+                <div class="bg-indigo-50 rounded-xl p-4 border border-indigo-100">
+                    <h4 class="font-bold text-indigo-900 text-sm mb-1"><i class="fa-solid fa-circle-info mr-1"></i> О скалодроме «Вертикаль»</h4>
+                    <p class="text-xs text-indigo-900 leading-relaxed">Мы находимся в бывшем складском ангаре. 3 года тренируем, помогаем преодолевать страх высоты и развивать координацию. У нас 5 штатных сертифицированных инструкторов!</p>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Модальное окно подтверждения записи с прокатом снаряжения -->
+        <div id="booking-modal" class="fixed inset-0 bg-black/50 z-50 flex items-end justify-center hidden">
+            <div class="bg-white w-full max-w-[480px] rounded-t-2xl p-5 space-y-4 shadow-2xl transform translate-y-0 transition-transform">
+                <div class="flex justify-between items-center border-b pb-3">
+                    <h3 class="font-bold text-gray-800 text-base">Подтверждение записи</h3>
+                    <button onclick="closeBookingModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+                </div>
+                <div>
+                    <p class="text-xs text-gray-400 uppercase font-semibold">Дата и время</p>
+                    <p id="modal-slot-time" class="text-sm font-bold text-gray-800"></p>
+                </div>
+                
+                <div class="space-y-2">
+                    <p class="text-xs text-gray-400 uppercase font-semibold">Прокат снаряжения</p>
+                    
+                    <div class="flex items-center justify-between border p-3 rounded-lg text-sm">
+                        <label class="flex items-center space-x-2 font-medium text-gray-700">
+                            <input id="rent-shoes" type="checkbox" onchange="updateModalPrice()" class="rounded text-indigo-600">
+                            <span>Скальники (+150 ₽)</span>
+                        </label>
+                        <select id="shoes-size" class="border rounded px-1.5 py-0.5 text-xs text-gray-600 focus:outline-none">
+                            <option value="38">38 р.</option>
+                            <option value="39">39 р.</option>
+                            <option value="40">40 р.</option>
+                            <option value="41" selected>41 р.</option>
+                            <option value="42">42 р.</option>
+                            <option value="43">43 р.</option>
+                            <option value="44">44 р.</option>
+                            <option value="45">45 р.</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center justify-between border p-3 rounded-lg text-sm">
+                        <label class="flex items-center space-x-2 font-medium text-gray-700">
+                            <input id="rent-harness" type="checkbox" onchange="updateModalPrice()" class="rounded text-indigo-600">
+                            <span>Страховочная система (+100 ₽)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center pt-2">
+                    <div>
+                        <p class="text-xs text-gray-400 uppercase">Итого к оплате на месте</p>
+                        <p id="modal-total-price" class="text-xl font-black text-indigo-600">0 ₽</p>
+                    </div>
+                    <button id="modal-confirm-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg text-sm transition shadow-md">
+                        Забронировать
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Навигационная панель снизу -->
+        <nav class="fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-[480px] bg-white border-t flex justify-around py-2 z-40">
+            <button onclick="switchTab('schedule')" class="tab-btn active text-indigo-600 flex flex-col items-center space-y-0.5 text-xs font-semibold">
+                <i class="fa-solid fa-calendar-days text-lg"></i>
+                <span>Расписание</span>
+            </button>
+            <button onclick="switchTab('bookings')" class="tab-btn text-gray-400 flex flex-col items-center space-y-0.5 text-xs font-semibold">
+                <i class="fa-solid fa-ticket text-lg"></i>
+                <span>Мои записи</span>
+            </button>
+            <button onclick="switchTab('profile')" class="tab-btn text-gray-400 flex flex-col items-center space-y-0.5 text-xs font-semibold">
+                <i class="fa-solid fa-gear text-lg"></i>
+                <span>Профиль</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Клиентский JS -->
+    <script>
+        const API_BASE = '/api/v1';
+        let currentUser = JSON.parse(localStorage.getItem('vertical_user')) || null;
+        let selectedSlot = null;
+
+        // Инициализация при загрузке
+        document.addEventListener('DOMContentLoaded', () => {
+            initUser();
+            initCalendarDays();
+            loadSlots();
+            
+            // Навешивание события на форму регистрации
+            document.getElementById('register-form').addEventListener('submit', handleRegister);
+            document.getElementById('logout-btn').addEventListener('click', handleLogout);
+            document.getElementById('zone-filter').addEventListener('change', () => loadSlots());
+        });
+
+        function initUser() {
+            if (currentUser) {
+                document.getElementById('header-user-name').innerText = currentUser.first_name;
+                document.getElementById('profile-user-name').innerText = currentUser.first_name + (currentUser.last_name ? ' ' + currentUser.last_name : '');
+                document.getElementById('profile-user-phone').innerText = currentUser.phone;
+                document.getElementById('profile-user-exp').innerText = currentUser.is_experienced ? 'Опытный' : 'Новичок';
+                document.getElementById('profile-user-exp').className = currentUser.is_experienced 
+                    ? 'inline-block mt-1 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800'
+                    : 'inline-block mt-1 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800';
+                
+                document.getElementById('auth-section').classList.add('hidden');
+            } else {
+                document.getElementById('header-user-name').innerText = 'Войти';
+            }
+        }
+
+        // Рендеринг кнопок дат на 7 дней
+        function initCalendarDays() {
+            const container = document.querySelector('#schedule-section .overflow-x-auto');
+            container.innerHTML = '';
+            
+            const daysOfWeek = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+            
+            for (let i = 0; i < 7; i++) {
+                const date = new Date();
+                date.setDate(date.getDate() + i);
+                
+                const isToday = i === 0;
+                const activeClasses = isToday 
+                    ? 'bg-indigo-600 text-white shadow-md' 
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200';
+                
+                const dayBtn = document.createElement('button');
+                dayBtn.className = `flex-shrink-0 w-12 py-2 rounded-xl flex flex-col items-center justify-center transition-all ${activeClasses} date-btn`;
+                dayBtn.dataset.date = date.toISOString().split('T')[0];
+                dayBtn.onclick = (e) => selectDate(dayBtn, date);
+                
+                dayBtn.innerHTML = `
+                    <span class="text-[10px] font-bold uppercase ${isToday ? 'text-indigo-200' : 'text-gray-400'}">${daysOfWeek[date.getDay()]}</span>
+                    <span class="text-sm font-extrabold mt-0.5">${date.getDate()}</span>
+                `;
+                
+                container.appendChild(dayBtn);
+            }
+        }
+
+        let selectedDateStr = new Date().toISOString().split('T')[0];
+
+        function selectDate(element, date) {
+            document.querySelectorAll('.date-btn').forEach(btn => {
+                btn.className = 'flex-shrink-0 w-12 py-2 rounded-xl flex flex-col items-center justify-center transition-all bg-gray-100 text-gray-700 hover:bg-gray-200 date-btn';
+                btn.querySelector('span:first-child').className = 'text-[10px] font-bold uppercase text-gray-400';
+            });
+            
+            element.className = 'flex-shrink-0 w-12 py-2 rounded-xl flex flex-col items-center justify-center transition-all bg-indigo-600 text-white shadow-md date-btn';
+            element.querySelector('span:first-child').className = 'text-[10px] font-bold uppercase text-indigo-200';
+            
+            selectedDateStr = date.toISOString().split('T')[0];
+            loadSlots();
+        }
+
+        // Загрузка расписания
+        async function loadSlots() {
+            const listContainer = document.getElementById('slots-list');
+            const zone = document.getElementById('zone-filter').value;
+            
+            let url = `${API_BASE}/slots?start_date=${selectedDateStr}T00:00:00`;
+            if (zone) url += `&zone=${zone}`;
+
+            try {
+                const response = await fetch(url);
+                const slots = await response.json();
+                
+                listContainer.innerHTML = '';
+                
+                if (slots.length === 0) {
+                    listContainer.innerHTML = `
+                        <div class="text-center py-10 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                            <i class="fa-regular fa-calendar-times text-3xl text-gray-300 mb-2"></i>
+                            <p class="text-sm font-semibold text-gray-500">Нет доступных слотов на этот день</p>
+                            <p class="text-xs text-gray-400 mt-1">Попробуйте выбрать другую дату или фильтр</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                slots.forEach(slot => {
+                    const start = new Date(slot.start_time);
+                    const timeStr = start.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+                    const isCancelled = slot.status === 'cancelled_by_gym';
+                    const isFull = slot.booked_count >= slot.max_capacity;
+                    
+                    const card = document.createElement('div');
+                    card.className = `border rounded-xl p-4 flex justify-between items-center transition ${isCancelled ? 'bg-red-50/50 border-red-100' : 'bg-white hover:border-indigo-200'}`;
+                    
+                    let buttonHtml = '';
+                    if (isCancelled) {
+                        buttonHtml = `<span class="text-xs font-bold text-red-500 uppercase px-2 py-1 bg-red-100 rounded-lg">Отменена</span>`;
+                    } else if (isFull) {
+                        buttonHtml = `<span class="text-xs font-semibold text-gray-400 bg-gray-100 px-3 py-1.5 rounded-lg">Мест нет</span>`;
+                    } else {
+                        buttonHtml = `
+                            <button onclick='openBookingModal(${JSON.stringify(slot)})' class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition shadow-sm">
+                                Запись (${slot.max_capacity - slot.booked_count} мест)
+                            </button>
+                        `;
+                    }
+
+                    const formatName = slot.zone === 'bouldering' ? 'Болдеринг' : 'Трасса с веревкой';
+                    const trainerName = slot.trainer ? `${slot.trainer.first_name} ${slot.trainer.last_name}` : 'Дежурный инструктор';
+
+                    card.innerHTML = `
+                        <div class="space-y-1">
+                            <div class="flex items-center space-x-2">
+                                <span class="font-extrabold text-gray-800 text-lg">${timeStr}</span>
+                                <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${slot.zone === 'bouldering' ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800'}">
+                                    ${formatName}
+                                </span>
+                            </div>
+                            <div class="flex items-center space-x-1 text-xs text-gray-500">
+                                <i class="fa-solid fa-user-astronaut text-gray-400"></i>
+                                <span>Инструктор: <strong>${trainerName}</strong></span>
+                            </div>
+                            ${isCancelled && slot.cancel_reason ? `<p class="text-xs text-red-600 mt-1 italic">Причина: ${slot.cancel_reason}</p>` : ''}
+                            <p class="text-xs font-bold text-indigo-600">${slot.price} ₽</p>
+                        </div>
+                        <div>
+                            ${buttonHtml}
+                        </div>
+                    `;
+                    listContainer.appendChild(card);
+                });
+
+            } catch (err) {
+                console.error(err);
+                listContainer.innerHTML = `<div class="text-center py-5 text-red-500 text-xs">Ошибка загрузки расписания. Проверьте БД.</div>`;
+            }
+        }
+
+        // Работа с авторизацией
+        async function handleRegister(e) {
+            e.preventDefault();
+            const name = document.getElementById('auth-name').value;
+            const phone = document.getElementById('auth-phone').value;
+            const isExperienced = document.getElementById('auth-exp').checked;
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, first_name: name, is_experienced: isExperienced })
+                });
+                
+                if (response.ok) {
+                    currentUser = await response.json();
+                } else if (response.status === 400) {
+                    // Если уже зарегистрирован, то просто входим
+                    const loginRes = await fetch(`${API_BASE}/auth/login?phone=${encodeURIComponent(phone)}`, { method: 'POST' });
+                    currentUser = await loginRes.json();
+                }
+
+                localStorage.setItem('vertical_user', JSON.stringify(currentUser));
+                initUser();
+                loadSlots();
+                
+                // Переключаем обратно на расписание
+                switchTab('schedule');
+            } catch (err) {
+                alert('Ошибка авторизации. Пожалуйста, запустите FastAPI бэкенд.');
+            }
+        }
+
+        function handleLogout() {
+            localStorage.removeItem('vertical_user');
+            currentUser = null;
+            initUser();
+            // Переключаем на профиль, чтобы увидеть форму авторизации
+            switchTab('profile');
+        }
+
+        // Бронирование (Modal)
+        function openBookingModal(slot) {
+            if (!currentUser) {
+                switchTab('profile'); // Показать вкладку профиля, которая отображает авторизацию
+                document.getElementById('auth-section').classList.remove('hidden');
+                return;
+            }
+            selectedSlot = slot;
+            
+            const date = new Date(slot.start_time);
+            const timeStr = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+            const dateStr = date.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
+            
+            document.getElementById('modal-slot-time').innerText = `${dateStr}, ${timeStr}`;
+            document.getElementById('booking-modal').classList.remove('hidden');
+            
+            document.getElementById('rent-shoes').checked = false;
+            document.getElementById('rent-harness').checked = false;
+            
+            updateModalPrice();
+
+            document.getElementById('modal-confirm-btn').onclick = confirmBooking;
+        }
+
+        function closeBookingModal() {
+            document.getElementById('booking-modal').classList.add('hidden');
+            selectedSlot = null;
+        }
+
+        function updateModalPrice() {
+            if (!selectedSlot) return;
+            let total = parseFloat(selectedSlot.price);
+            if (document.getElementById('rent-shoes').checked) total += 150.0;
+            if (document.getElementById('rent-harness').checked) total += 100.0;
+            document.getElementById('modal-total-price').innerText = `${total} ₽`;
+        }
+
+        async function confirmBooking() {
+            if (!selectedSlot || !currentUser) return;
+
+            const needsShoes = document.getElementById('rent-shoes').checked;
+            const shoesSize = needsShoes ? parseInt(document.getElementById('shoes-size').value) : null;
+            const needsHarness = document.getElementById('rent-harness').checked;
+
+            try {
+                const response = await fetch(`${API_BASE}/bookings?x_user_id=${currentUser.id}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        slot_id: selectedSlot.id,
+                        rent_gear: {
+                            needs_shoes: needsShoes,
+                            shoes_size: shoesSize,
+                            needs_harness: needsHarness
+                        }
+                    })
+                });
+
+                if (response.ok) {
+                    alert('Ура! Вы успешно записались на тренировку 🎉');
+                    closeBookingModal();
+                    loadSlots();
+                    loadMyBookings();
+                    switchTab('bookings');
+                } else {
+                    const err = await response.json();
+                    alert(`Ошибка записи: ${err.detail || 'Что-то пошло не так'}`);
+                }
+            } catch (err) {
+                alert('Не удалось подключиться к серверу.');
+            }
+        }
+
+        // Загрузка моих бронирований
+        async function loadMyBookings() {
+            const container = document.getElementById('bookings-list');
+            if (!currentUser) {
+                container.innerHTML = `
+                    <div class="text-center py-10 text-gray-400">
+                        <p class="text-sm">Авторизуйтесь, чтобы увидеть свои записи</p>
+                    </div>
+                `;
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/bookings/my?x_user_id=${currentUser.id}`);
+                const bookings = await response.json();
+                
+                container.innerHTML = '';
+                
+                if (bookings.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center py-10 text-gray-400">
+                            <i class="fa-solid fa-ticket text-3xl text-gray-300 mb-2"></i>
+                            <p class="text-sm">Пока нет активных записей</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                bookings.forEach(booking => {
+                    const slot = booking.slot;
+                    const start = new Date(slot.start_time);
+                    const dateStr = start.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+                    const timeStr = start.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+                    
+                    const card = document.createElement('div');
+                    card.className = "border rounded-xl p-4 flex justify-between items-center bg-white";
+                    
+                    card.innerHTML = `
+                        <div class="space-y-1">
+                            <p class="font-bold text-gray-800">${dateStr}, ${timeStr}</p>
+                            <p class="text-xs text-gray-500">${slot.zone === 'bouldering' ? 'Болдеринг' : 'Трасса с веревкой'}</p>
+                            <span class="text-xs font-bold ${booking.status === 'active' ? 'text-emerald-600' : 'text-gray-500'} uppercase">
+                                ${booking.status === 'active' ? 'Активна' : (booking.status === 'cancelled_by_client' ? 'Отменена вами' : 'Отменена')}
+                            </span>
+                        </div>
+                        ${booking.status === 'active' ? `<button onclick="cancelBooking(${booking.id})" class="text-xs text-red-500 border border-red-200 px-3 py-1 rounded-lg">Отменить</button>` : ''}
+                    `;
+                    container.appendChild(card);
+                });
+            } catch (err) {
+                container.innerHTML = `<div class="text-center py-5 text-gray-400 text-xs">Не удалось загрузить записи</div>`;
+            }
+        }
+
+        async function cancelBooking(bookingId) {
+            if (!confirm('Вы уверены, что хотите отменить запись?')) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/bookings/${bookingId}/cancel?x_user_id=${currentUser.id}`, {
+                    method: 'POST'
+                });
+                if (response.ok) {
+                    alert('Запись отменена');
+                    loadMyBookings();
+                } else {
+                    const err = await response.json();
+                    alert(`Ошибка: ${err.detail}`);
+                }
+            } catch (err) {
+                alert('Не удалось отменить запись');
+            }
+        }
+
+        // Переключение табов нижнего меню
+        function switchTab(tab) {
+            // Управление активными кнопками меню
+            document.querySelectorAll('nav button').forEach(btn => {
+                btn.className = 'tab-btn text-gray-400 flex flex-col items-center space-y-0.5 text-xs font-semibold';
+            });
+            
+            // Найти нужную кнопку
+            let index = 0;
+            if (tab === 'bookings') index = 1;
+            if (tab === 'profile') index = 2;
+            document.querySelectorAll('nav button')[index].className = 'tab-btn active text-indigo-600 flex flex-col items-center space-y-0.5 text-xs font-semibold';
+
+            // Показ секций
+            document.getElementById('schedule-section').classList.add('hidden');
+            document.getElementById('my-bookings-section').classList.add('hidden');
+            document.getElementById('profile-section').classList.add('hidden');
+            document.getElementById('auth-section').classList.add('hidden');
+
+            if (tab === 'schedule') {
+                document.getElementById('schedule-section').classList.remove('hidden');
+                loadSlots();
+            } else if (tab === 'bookings') {
+                document.getElementById('my-bookings-section').classList.remove('hidden');
+                loadMyBookings();
+            } else if (tab === 'profile') {
+                if (currentUser) {
+                    document.getElementById('profile-section').classList.remove('hidden');
+                } else {
+                    document.getElementById('auth-section').classList.remove('hidden');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
